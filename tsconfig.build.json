@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "incremental": true,
+    "tsBuildInfoFile": "./tsbuildinfo.json"
+  },
+  "exclude": ["node_modules", "dist", "test", "src/test/**/*", "**/*.spec.ts", "**/*.e2e-spec.ts"]
+}

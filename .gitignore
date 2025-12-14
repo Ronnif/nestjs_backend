@@ -1,0 +1,9 @@
+# .gitignore
+.env
+.env.local
+node_modules/
+dist/
+coverage/
+.DS_Store
+/src/generated/prisma
+src/config/serviceAccountKey.json

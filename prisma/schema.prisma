@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  user
+  admin
+  entity
+}
+
+enum IncidentType {
+  monticulo_de_residuos
+  areas_verdes_descuidadas
+  parques_sucios
+  desborde_de_desague
+  fuga_de_agua_potable
+  animales_en_estado_critico
+  desmonte
+  presencia_de_plagas
+  autos_abandonados
+}
+
+enum IncidentPriority {
+  baja
+  media
+  alta
+  critica
+}
+
+enum IncidentStatus {
+  pendiente
+  en_proceso
+  resuelto
+  rechazado
+  pendiente_verificacion
+}
+
+enum RedemptionStatus {
+  pendiente
+  aprobado
+  rechazado
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  firstName    String    @db.VarChar(80)
+  lastName     String    @db.VarChar(80)
+  phone        String    @unique @db.VarChar(9)
+  dni          String    @unique @db.VarChar(8)
+  password     String
+  role         UserRole  @default(user)
+  pushToken    String?
+  totalPoints  Int       @default(0)
+  currentLevel Int       @default(1)
+  username     String?
+  avatarUrl    String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+  entityName   String?
+  email        String?
+  districtId   Int?
+  district     District?                @relation(fields: [districtId], references: [id])
+  incidentResolutionVotes IncidentResolutionVote[]
+  rewardRedemptionRequests RewardRedemptionRequest[]
+  pointTransactions       PointTransaction[]
+  notifications           Notification[]
+  actions                 Action[]
+  reports                 IncidentReport[]
+  resolvedReports         IncidentReport[]         @relation("ResolvedBy")
+  tips                    Tip[]
+
+  @@index([totalPoints], name: "idx_users_total_points")
+  @@index([districtId, totalPoints], name: "idx_users_district_total_points")
+}
+
+model IncidentReport {
+  id                      Int              @id @default(autoincrement())
+  title                   String
+  type                    IncidentType     @default(monticulo_de_residuos)
+  description             String
+  location                String
+  latitude                Decimal          @db.Decimal(10, 8)
+  longitude               Decimal          @db.Decimal(11, 8)
+  priority                IncidentPriority @default(media)
+  status                  IncidentStatus   @default(pendiente)
+  imageUrls               String[]         @default([])
+  videoUrls               String[]         @default([])
+  resolvedByUserId        Int?
+  resolvedBy              User?            @relation("ResolvedBy", fields: [resolvedByUserId], references: [id])
+  resolvedAt              DateTime?
+  resolutionImages        String[]         @default([])
+  resolutionVideos        String[]         @default([])
+  resolutionNotes         String?
+  resolutionLocation      String?
+  userId                  Int?
+  user                    User?            @relation(fields: [userId], references: [id])
+  subdivisionId           Int?
+  subdivision             Subdivision?     @relation(fields: [subdivisionId], references: [id])
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+  incidentResolutionVotes IncidentResolutionVote[]
+
+  @@map("incident_reports")
+  @@index([status], name: "idx_incident_status")
+  @@index([priority], name: "idx_incident_priority")
+}
+
+model Action {
+  id          Int      @id @default(autoincrement())
+  description String
+  location    String?
+  imageUrls   String[] @default([])
+  videoUrls   String[] @default([])
+  userId      Int
+  latitude    Float?   // <-- agrega este campo
+  longitude   Float?
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@map("actions")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  title     String
+  message   String
+  type      String   @default("system")
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model PointTransaction {
+  id          Int      @id @default(autoincrement())
+  type        String
+  points      Int?
+  description String?
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@map("point_transactions")
+}
+
+model Reward {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  pointsCost  Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  redemptions RewardRedemptionRequest[]
+}
+
+model RewardRedemptionRequest {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  rewardId  Int
+  status    RedemptionStatus @default(pendiente)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id])
+  reward    Reward           @relation(fields: [rewardId], references: [id])
+}
+
+model Tip {
+  id          Int      @id @default(autoincrement())
+  title       String
+  category    String
+  content     String
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  createdById Int
+  createdBy   User     @relation(fields: [createdById], references: [id])
+}
+
+model District {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  description  String?
+  subdivisions Subdivision[]
+  users        User[]
+}
+
+model Subdivision {
+  id              Int              @id @default(autoincrement())
+  name            String
+  type            String
+  description     String?
+  districtId      Int
+  district        District         @relation(fields: [districtId], references: [id])
+  polygon         Json?
+  incidentReports IncidentReport[]
+}
+
+model IncidentResolutionVote {
+  id         Int            @id @default(autoincrement())
+  incidentId Int
+  userId     Int
+  vote       Boolean
+  createdAt  DateTime       @default(now())
+  incident   IncidentReport @relation(fields: [incidentId], references: [id])
+  user       User           @relation(fields: [userId], references: [id])
+}

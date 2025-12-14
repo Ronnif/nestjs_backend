@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: appuser123
+      POSTGRES_DB: mobileapp
+    ports:
+      - "5440:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  mongo:
+    image: mongo:6
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    command: azurite-blob --loose --blobHost 0.0.0.0
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    volumes:
+      - azurite_data:/data
+
+  backend:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_OPTIONS=--max-old-space-size=2048
+      - DATABASE_URL=postgresql://appuser:appuser123@postgres:5432/mobileapp
+      - MONGO_URI=mongodb://mongo:27017/mobileapp
+      - MONGO_DB=mobileapp
+      - AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      - AZURE_CONTAINER_NAME=reports
+    depends_on:
+      - postgres
+      - mongo
+      - azurite
+    command: sh -c "npx prisma migrate deploy && npm run start:dev"
+    deploy:
+      resources: 
+        limits:
+          memory: 2048M
+
+volumes:
+  pg_data:
+  mongo_data:
+  azurite_data:
